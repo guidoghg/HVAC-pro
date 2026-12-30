@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>HVAC Pro Diagnóstico</title>
+
+  <!-- Meta tags para instalar como Web App en iPhone (iOS PWA) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="HVAC Pro" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230f172a'/%3E%3Ccircle cx='90' cy='90' r='55' fill='none' stroke='%2306b6d4' stroke-width='10'/%3E%3Cpath d='M90 45v90M45 90h90M58 58l64 64M122 58L58 122' stroke='%2310b981' stroke-width='8' stroke-linecap='round'/%3E%3Ccircle cx='90' cy='90' r='16' fill='%230f172a' stroke='%2306b6d4' stroke-width='6'/%3E%3C/svg%3E" />
+
+  <!-- Fuente Inter y Tailwind CSS -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    :root {
+      --bg-main: #0f172a;
+      --bg-card: #1e293b;
+      --accent-cyan: #06b6d4;
+      --accent-green: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-red: #ef4444;
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-main);
+      color: #f1f5f9;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* Espaciado seguro para notch y barra inferior de iPhone */
+    .safe-top {
+      padding-top: max(1rem, env(safe-area-inset-top));
+    }
+
+    .safe-bottom {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+
+    .main-content {
+      padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+    }
+
+    /* Tarjetas estilo panel técnico */
+    .tech-card {
+      background-color: var(--bg-card);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 1rem;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    /* Chips de síntomas interactivos */
+    .symptom-chip {
+      transition: all 0.18s ease;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      background-color: rgba(15, 23, 42, 0.65);
+      user-select: none;
+    }
+
+    .symptom-chip.active {
+      background-color: rgba(6, 182, 212, 0.18);
+      border-color: var(--accent-cyan);
+      color: #cffafe;
+      box-shadow: 0 0 0 1px rgba(6, 182, 212, 0.35);
+    }
+
+    /* Inputs oscuros limpios */
+    .tech-input {
+      background-color: #0f172a;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #f8fafc;
+      border-radius: 0.75rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .tech-input:focus {
+      outline: none;
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.2);
+    }
+
+    /* Transición de pestañas */
+    .tab-panel {
+      display: none;
+      animation: fadeIn 0.22s ease;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Navegación inferior estilo iOS */
+    .bottom-nav {
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    .nav-btn {
+      color: #94a3b8;
+      transition: color 0.18s ease, transform 0.12s ease;
+    }
+
+    .nav-btn.active {
+      color: var(--accent-cyan);
+    }
+
+    .nav-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* Checklist checkbox personalizado */
+    .custom-check {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 1.35rem;
+      height: 1.35rem;
+      border-radius: 0.45rem;
+      border: 2px solid #475569;
+      background: #0f172a;
+      display: inline-grid;
+      place-content: center;
+      flex-shrink: 0;
+      transition: all 0.18s ease;
+      cursor: pointer;
+    }
+
+    .custom-check::before {
+      content: "";
+      width: 0.65rem;
+      height: 0.65rem;
+      transform: scale(0);
+      transition: transform 0.15s ease;
+      box-shadow: inset 1em 1em #0f172a;
+      clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+    }
+
+    .custom-check:checked {
+      background-color: var(--accent-green);
+      border-color: var(--accent-green);
+    }
+
+    .custom-check:checked::before {
+      transform: scale(1);
+    }
+
+    /* Scrollbar sutil */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Encabezado superior fijo -->
+  <header class="sticky top-0 z-30 bg-[#0f172a]/90 backdrop-blur-md border-b border-slate-800/80 safe-top">
+    <div class="max-w-2xl mx-auto px-4 pb-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+          <!-- Ícono SVG de copo/compresor técnico -->
+          <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-white leading-tight">HVAC Pro Diagnóstico</h1>
+          <p id="header-subtitle" class="text-[11px] text-cyan-400 font-medium">Asistente Técnico Split On/Off & Inverter</p>
+        </div>
+      </div>
+      <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+        PWA Ready
+      </span>
+    </div>
+  </header>
+
+  <!-- Contenido principal -->
+  <main class="max-w-2xl mx-auto px-4 pt-4 main-content">
+
+    <!-- ========================================== -->
+    <!-- PESTAÑA 1: DIAGNÓSTICO INTELIGENTE         -->
+    <!-- ========================================== -->
+    <section id="tab-diagnostico" class="tab-panel active space-y-4">
+      <!-- Selección de equipo y refrigerante -->
+      <div class="tech-card p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+            Datos del Equipo
+          </h2>
+          <button type="button" onclick="resetDiagnostico()" class="text-xs text-slate-400 hover:text-cyan-400 font-medium px-2 py-1 rounded-lg bg-slate-800/70 transition">
+            Limpiar todo
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="eq-tipo" class="block text-[11px] font-medium text-slate-400 mb-1">Tecnología</label>
+            <select id="eq-tipo" class="tech-input w-full px-3 py-2.5 text-sm font-medium">
+              <option value="onoff">Split On/Off</option>
+              <option value="inverter">Split Inverter</option>
+            </select>
+          </div>
+          <div>
+            <label for="eq-gas" class="block text-[11px] font-medium text-slate-400 mb-1">Refrigerante</label>
+            <select id="eq-gas" class="tech-input w-full px-3 py-2.5 text-sm font-medium">
+              <option value="R410A">R410A (~100-120 PSI)</option>
+              <option value="R22">R22 (~60-65 PSI)</option>
+              <option value="R32">R32 (~115-135 PSI)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Síntomas observables -->
+      <div class="tech-card p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            Síntomas Observables
+          </h2>
+          <span id="symptom-count" class="text-[11px] text-cyan-400 font-semibold">0 seleccionados</span>
+        </div>
+        <div id="symptoms-grid" class="flex flex-wrap gap-2">
+          <!-- Generado por JS -->
+        </div>
+      </div>
+
+      <!-- Mediciones reales en obra -->
+      <div class="tech-card p-4 space-y-3">
+        <h2 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          Mediciones Reales (Opcionales)
+        </h2>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="m-psi" class="block text-[11px] text-slate-400 mb-1">Presión Baja (PSI)</label>
+            <input id="m-psi" type="number" step="0.5" inputmode="decimal" placeholder="Ej: 110" class="tech-input w-full px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label for="m-amp" class="block text-[11px] text-slate-400 mb-1">Consumo (A)</label>
+            <input id="m-amp" type="number" step="0.1" inputmode="decimal" placeholder="Ej: 5.2" class="tech-input w-full px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label for="m-volt" class="block text-[11px] text-slate-400 mb-1">Tensión Red (V)</label>
+            <input id="m-volt" type="number" step="1" inputmode="numeric" placeholder="Ej: 220" class="tech-input w-full px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label for="m-temp-ext" class="block text-[11px] text-slate-400 mb-1">Temp. Exterior (°C)</label>
+            <input id="m-temp-ext" type="number" step="0.5" inputmode="decimal" placeholder="Ej: 32" class="tech-input w-full px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label for="m-delta-t" class="block text-[11px] text-slate-400 mb-1">Delta T Evap. (°C)</label>
+            <input id="m-delta-t" type="number" step="0.5" inputmode="decimal" placeholder="Ideal 10-14" class="tech-input w-full px-3 py-2 text-sm" />
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label class="block text-[11px] text-slate-400 mb-1">Capacitor Med / Nom (µF)</label>
+            <div class="flex gap-1.5">
+              <input id="m-cap-med" type="number" step="0.5" inputmode="decimal" placeholder="Med" class="tech-input w-1/2 px-2 py-2 text-sm" />
+              <input id="m-cap-nom" type="number" step="0.5" inputmode="decimal" placeholder="Nom" class="tech-input w-1/2 px-2 py-2 text-sm" />
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-2 flex gap-2">
+          <button type="button" onclick="analizarFalla()" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-bold text-sm shadow-lg shadow-cyan-500/20 active:scale-[0.98] transition">
+            Analizar Falla
+          </button>
+        </div>
+      </div>
+
+      <!-- Resultados del diagnóstico -->
+      <div id="diagnostico-resultados" class="space-y-3 hidden"></div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- PESTAÑA 2: IDENTIFICADOR C-R-S             -->
+    <!-- ========================================== -->
+    <section id="tab-crs" class="tab-panel space-y-4">
+      <div class="tech-card p-4 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Identificador de Bornes C-R-S</h2>
+            <p class="text-xs text-slate-400">Ingresá las lecturas en Ohmios (Ω) entre los 3 pines del compresor</p>
+          </div>
+          <button type="button" onclick="limpiarCRS()" class="text-xs text-slate-400 hover:text-cyan-400 px-2.5 py-1 rounded-lg bg-slate-800">
+            Reiniciar
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label for="ohms-ab" class="block text-[11px] font-medium text-cyan-400 mb-1 text-center">Entre A y B (Ω)</label>
+            <input id="ohms-ab" type="number" step="0.1" min="0" inputmode="decimal" placeholder="Ej: 8" oninput="calcularCRS()" class="tech-input w-full px-2.5 py-2.5 text-center font-bold text-base" />
+          </div>
+          <div>
+            <label for="ohms-bc" class="block text-[11px] font-medium text-cyan-400 mb-1 text-center">Entre B y C (Ω)</label>
+            <input id="ohms-bc" type="number" step="0.1" min="0" inputmode="decimal" placeholder="Ej: 20" oninput="calcularCRS()" class="tech-input w-full px-2.5 py-2.5 text-center font-bold text-base" />
+          </div>
+          <div>
+            <label for="ohms-ac" class="block text-[11px] font-medium text-cyan-400 mb-1 text-center">Entre A y C (Ω)</label>
+            <input id="ohms-ac" type="number" step="0.1" min="0" inputmode="decimal" placeholder="Ej: 12" oninput="calcularCRS()" class="tech-input w-full px-2.5 py-2.5 text-center font-bold text-base" />
+          </div>
+        </div>
+
+        <!-- Triángulo SVG interactivo -->
+        <div class="bg-[#0f172a] rounded-2xl p-4 border border-slate-800 flex flex-col items-center">
+          <svg id="crs-svg" viewBox="0 0 320 230" class="w-full max-w-[300px] h-auto">
+            <!-- Líneas del triángulo -->
+            <line x1="160" y1="45" x2="65" y2="185" stroke="#334155" stroke-width="4" stroke-linecap="round" id="line-ab" />
+            <line x1="65" y1="185" x2="255" y2="185" stroke="#334155" stroke-width="4" stroke-linecap="round" id="line-bc" />
+            <line x1="160" y1="45" x2="255" y2="185" stroke="#334155" stroke-width="4" stroke-linecap="round" id="line-ac" />
+
+            <!-- Etiquetas de Ohmios -->
+            <rect x="64" y="96" width="58" height="24" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+            <text id="svg-val-ab" x="93" y="112" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="700">-- Ω</text>
+
+            <rect x="131" y="196" width="58" height="24" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+            <text id="svg-val-bc" x="160" y="212" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="700">-- Ω</text>
+
+            <rect x="198" y="96" width="58" height="24" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+            <text id="svg-val-ac" x="227" y="112" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="700">-- Ω</text>
+
+            <!-- Borne A -->
+            <circle id="node-a" cx="160" cy="45" r="22" fill="#1e293b" stroke="#64748b" stroke-width="3" />
+            <text x="160" y="50" text-anchor="middle" fill="#f8fafc" font-size="16" font-weight="800">A</text>
+            <text id="role-a" x="160" y="16" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700">Borne A</text>
+
+            <!-- Borne B -->
+            <circle id="node-b" cx="65" cy="185" r="22" fill="#1e293b" stroke="#64748b" stroke-width="3" />
+            <text x="65" y="190" text-anchor="middle" fill="#f8fafc" font-size="16" font-weight="800">B</text>
+            <text id="role-b" x="28" y="190" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700">B</text>
+
+            <!-- Borne C -->
+            <circle id="node-c" cx="255" cy="185" r="22" fill="#1e293b" stroke="#64748b" stroke-width="3" />
+            <text x="255" y="190" text-anchor="middle" fill="#f8fafc" font-size="16" font-weight="800">C</text>
+            <text id="role-c" x="292" y="190" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700">C</text>
+          </svg>
+
+          <!-- Ejemplos rápidos -->
+          <div class="flex gap-2 mt-2">
+            <button type="button" onclick="cargarEjemploCRS(8, 20, 12)" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700">Ejemplo 8 / 20 / 12</button>
+            <button type="button" onclick="cargarEjemploCRS(21, 9, 30)" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700">Ejemplo 21 / 9 / 30</button>
+          </div>
+        </div>
+
+        <!-- Resultado CRS -->
+        <div id="crs-resultado" class="space-y-2">
+          <div class="p-3 rounded-xl bg-slate-800/60 border border-slate-700/70 text-xs text-slate-300">
+            Ingresá los tres valores en ohmios para identificar automáticamente <strong>C (Común)</strong>, <strong>R (Run/Marcha)</strong> y <strong>S (Start/Arranque)</strong>.
+          </div>
+        </div>
+      </div>
+
+      <!-- Regla mnemotécnica -->
+      <div class="tech-card p-4 space-y-2">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-400">Regla de oro para recordar</h3>
+        <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-4">
+          <li><strong>Mayor resistencia:</strong> entre <strong>R</strong> y <strong>S</strong> (el borne opuesto que no participa es <strong>C / Común</strong>).</li>
+          <li><strong>Menor resistencia desde C:</strong> corresponde a <strong>R (Run / Marcha / Trabajo)</strong>.</li>
+          <li><strong>Resistencia intermedia desde C:</strong> corresponde a <strong>S (Start / Arranque / Auxiliar)</strong>.</li>
+          <li><strong>Comprobación:</strong> <code class="text-emerald-400">(C–R) + (C–S) ≈ (R–S)</code>.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- PESTAÑA 3: CALCULADORAS Y TABLAS           -->
+    <!-- ========================================== -->
+    <section id="tab-calc" class="tab-panel space-y-4">
+      <!-- Conversor de Capacidad y Capacitor sugerido -->
+      <div class="tech-card p-4 space-y-4">
+        <div>
+          <h2 class="text-sm font-semibold text-white">Conversor de Capacidad y Capacitor</h2>
+          <p class="text-xs text-slate-400">1 fg ≈ 4 BTU/h · 1 HP ≈ 746 W · W = fg × 1,163</p>
+        </div>
+
+        <div class="grid grid-cols-5 gap-2">
+          <div class="col-span-3">
+            <label for="conv-val" class="block text-[11px] text-slate-400 mb-1">Valor a convertir</label>
+            <input id="conv-val" type="number" step="any" inputmode="decimal" value="3000" oninput="calcularConversion()" class="tech-input w-full px-3 py-2.5 text-base font-bold" />
+          </div>
+          <div class="col-span-2">
+            <label for="conv-unit" class="block text-[11px] text-slate-400 mb-1">Unidad</label>
+            <select id="conv-unit" onchange="calcularConversion()" class="tech-input w-full px-2.5 py-2.5 text-sm font-semibold">
+              <option value="fg">Frigorías (fg)</option>
+              <option value="btu">BTU/h</option>
+              <option value="w">Watts (W)</option>
+              <option value="hp">HP</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Accesos rápidos -->
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="setConv(2250,'fg')" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300">2250 fg</button>
+          <button type="button" onclick="setConv(3000,'fg')" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300">3000 fg</button>
+          <button type="button" onclick="setConv(3600,'w')" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300">3600 W</button>
+          <button type="button" onclick="setConv(4500,'fg')" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300">4500 fg</button>
+          <button type="button" onclick="setConv(6000,'fg')" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300">6000 fg</button>
+        </div>
+
+        <!-- Resultados de conversión -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-[#0f172a] rounded-xl p-3 border border-slate-800">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400">Frigorías</span>
+            <p id="res-fg" class="text-lg font-extrabold text-cyan-400 mt-0.5">3.000 fg</p>
+          </div>
+          <div class="bg-[#0f172a] rounded-xl p-3 border border-slate-800">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400">BTU/h</span>
+            <p id="res-btu" class="text-lg font-extrabold text-white mt-0.5">12.000 BTU</p>
+          </div>
+          <div class="bg-[#0f172a] rounded-xl p-3 border border-slate-800">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400">Watts Térmicos</span>
+            <p id="res-w" class="text-lg font-extrabold text-white mt-0.5">3.489 W</p>
+          </div>
+          <div class="bg-[#0f172a] rounded-xl p-3 border border-slate-800">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400">Potencia HP (aprox)</span>
+            <p id="res-hp" class="text-lg font-extrabold text-white mt-0.5">1,00 HP</p>
+          </div>
+        </div>
+
+        <!-- Capacitor sugerido -->
+        <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] uppercase tracking-wider font-semibold text-emerald-400">Capacitor de marcha sugerido</p>
+            <p id="res-cap-desc" class="text-xs text-slate-300 mt-0.5">Equipo estándar ~3000 fg / 3600 W</p>
+          </div>
+          <div id="res-cap" class="text-xl font-extrabold text-emerald-400 whitespace-nowrap pl-3">35 µF</div>
+        </div>
+      </div>
+
+      <!-- Tabla rápida de Presiones -->
+      <div class="tech-card p-4 space-y-3">
+        <h2 class="text-sm font-semibold text-white">Tabla Rápida de Presiones</h2>
+        <p class="text-xs text-slate-400">Valores de referencia en modo frío a temperatura ambiente normal (~25°C - 32°C).</p>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-700/80 text-[11px] uppercase text-slate-400">
+                <th class="py-2 pr-2">Gas</th>
+                <th class="py-2 px-2">Trabajo (Baja)</th>
+                <th class="py-2 px-2">Estática (Apagado)</th>
+                <th class="py-2 pl-2">Aceite / Nota</th>
+              </tr>
+            </thead>
+            <tbody class="text-xs divide-y divide-slate-800">
+              <tr>
+                <td class="py-2.5 pr-2 font-bold text-cyan-400">R410A</td>
+                <td class="py-2.5 px-2 font-semibold text-white">100 – 120 PSI</td>
+                <td class="py-2.5 px-2 text-slate-300">210 – 250 PSI</td>
+                <td class="py-2.5 pl-2 text-slate-400">POE · Mín. 3 m caño</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 pr-2 font-bold text-emerald-400">R22</td>
+                <td class="py-2.5 px-2 font-semibold text-white">60 – 65 PSI</td>
+                <td class="py-2.5 px-2 text-slate-300">120 – 150 PSI</td>
+                <td class="py-2.5 pl-2 text-slate-400">Mineral · En desuso</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 pr-2 font-bold text-amber-400">R32</td>
+                <td class="py-2.5 px-2 font-semibold text-white">115 – 135 PSI</td>
+                <td class="py-2.5 px-2 text-slate-300">225 – 260 PSI</td>
+                <td class="py-2.5 pl-2 text-slate-400">POE · A2L Inflamable</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 pr-2 font-bold text-slate-200">R134a</td>
+                <td class="py-2.5 px-2 font-semibold text-white">10 – 30 PSI*</td>
+                <td class="py-2.5 px-2 text-slate-300">70 – 90 PSI</td>
+                <td class="py-2.5 pl-2 text-slate-400">POE · Heladeras/Auto</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="text-[10px] text-slate-500">*En refrigeración comercial/doméstica con R134a la presión varía según si es heladera (0-12 PSI) o aire automotriz (25-35 PSI).</p>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- PESTAÑA 4: CHECKLIST DE INSTALACIÓN        -->
+    <!-- ========================================== -->
+    <section id="tab-check" class="tab-panel space-y-4">
+      <div class="tech-card p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Buenas Prácticas en Obra</h2>
+            <p class="text-xs text-slate-400">Verificá cada paso antes de dar por terminada la instalación</p>
+          </div>
+          <button type="button" onclick="resetChecklist()" class="text-xs text-slate-400 hover:text-cyan-400 px-2.5 py-1 rounded-lg bg-slate-800">
+            Reiniciar
+          </button>
+        </div>
+
+        <!-- Barra de progreso -->
+        <div class="space-y-1.5">
+          <div class="flex justify-between text-xs font-semibold">
+            <span class="text-slate-300">Progreso de instalación</span>
+            <span id="check-progress-text" class="text-emerald-400">0% (0/9)</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="check-progress-bar" class="h-full bg-gradient-to-r from-cyan-500 to-emerald-500 rounded-full transition-all duration-300" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lista de items -->
+      <div id="checklist-items" class="space-y-2.5">
+        <!-- Generado por JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Barra de navegación inferior estilo iOS -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bottom-nav safe-bottom">
+    <div class="max-w-2xl mx-auto grid grid-cols-4 pt-2 px-2">
+      <button type="button" onclick="switchTab('diagnostico', this)" class="nav-btn active flex flex-col items-center gap-1 py-1">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+        </svg>
+        <span class="text-[10px] font-semibold">Diagnóstico</span>
+      </button>
+
+      <button type="button" onclick="switchTab('crs', this)" class="nav-btn flex flex-col items-center gap-1 py-1">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3L2 20h20L12 3z"/>
+        </svg>
+        <span class="text-[10px] font-semibold">C-R-S</span>
+      </button>
+
+      <button type="button" onclick="switchTab('calc', this)" class="nav-btn flex flex-col items-center gap-1 py-1">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m-6 4h6m-6 4h4M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z"/>
+        </svg>
+        <span class="text-[10px] font-semibold">Calculadoras</span>
+      </button>
+
+      <button type="button" onclick="switchTab('check', this)" class="nav-btn flex flex-col items-center gap-1 py-1">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+        </svg>
+        <span class="text-[10px] font-semibold">Checklist</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    // =========================================================================
+    // NAVEGACIÓN ENTRE PESTAÑAS
+    // =========================================================================
+    function switchTab(tabId, btnEl) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('tab-' + tabId).classList.add('active');
+
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      btnEl.classList.add('active');
+
+      const subtitles = {
+        diagnostico: 'Asistente Técnico Split On/Off & Inverter',
+        crs: 'Identificador de Bobinas del Compresor',
+        calc: 'Conversor, Capacitores y Presiones',
+        check: 'Checklist de Instalación y Normativa'
+      };
+      document.getElementById('header-subtitle').textContent = subtitles[tabId] || '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // PESTAÑA 1: DIAGNÓSTICO INTELIGENTE
+    // =========================================================================
+    const SYMPTOMS = [
+      { id: 'no_enfria', label: 'No enfría' },
+      { id: 'enfria_poco', label: 'Enfría poco' },
+      { id: 'escarcha_fino', label: 'Escarcha caño fino' },
+      { id: 'escarcha_grueso', label: 'Escarcha caño grueso' },
+      { id: 'escarcha_evap', label: 'Escarcha todo el evaporador' },
+      { id: 'comp_no_arranca', label: 'Compresor no arranca' },
+      { id: 'salta_termica', label: 'Salta térmica / disyuntor' },
+      { id: 'gotea_adentro', label: 'Gotea agua adentro' },
+      { id: 'ruido_vibra', label: 'Hace mucho ruido / vibra' },
+      { id: 'se_apaga', label: 'Se apaga a los pocos min' },
+      { id: 'forz_no_gira', label: 'Forzador exterior no gira' },
+      { id: 'no_calor', label: 'No pasa a modo calor' }
+    ];
+
+    const selectedSymptoms = new Set();
+
+    function renderSymptoms() {
+      const grid = document.getElementById('symptoms-grid');
+      grid.innerHTML = SYMPTOMS.map(s => `
+        <button type="button" id="chip-${s.id}" onclick="toggleSymptom('${s.id}')"
+          class="symptom-chip text-xs font-medium px-3 py-2 rounded-xl text-slate-300">
+          ${s.label}
+        </button>
+      `).join('');
+    }
+
+    function toggleSymptom(id) {
+      const chip = document.getElementById('chip-' + id);
+      if (selectedSymptoms.has(id)) {
+        selectedSymptoms.delete(id);
+        chip.classList.remove('active');
+      } else {
+        selectedSymptoms.add(id);
+        chip.classList.add('active');
+      }
+      document.getElementById('symptom-count').textContent = `${selectedSymptoms.size} seleccionado${selectedSymptoms.size === 1 ? '' : 's'}`;
+    }
+
+    function resetDiagnostico() {
+      selectedSymptoms.clear();
+      document.querySelectorAll('.symptom-chip').forEach(c => c.classList.remove('active'));
+      document.getElementById('symptom-count').textContent = '0 seleccionados';
+      ['m-psi','m-amp','m-volt','m-temp-ext','m-delta-t','m-cap-med','m-cap-nom'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      const res = document.getElementById('diagnostico-resultados');
+      res.classList.add('hidden');
+      res.innerHTML = '';
+    }
+
+    function analizarFalla() {
+      const tipo = document.getElementById('eq-tipo').value;
+      const gas = document.getElementById('eq-gas').value;
+      const psi = parseFloat(document.getElementById('m-psi').value);
+      const amp = parseFloat(document.getElementById('m-amp').value);
+      const volt = parseFloat(document.getElementById('m-volt').value);
+      const deltaT = parseFloat(document.getElementById('m-delta-t').value);
+      const capMed = parseFloat(document.getElementById('m-cap-med').value);
+      const capNom = parseFloat(document.getElementById('m-cap-nom').value);
+
+      const has = id => selectedSymptoms.has(id);
+
+      // Rangos de referencia por refrigerante
+      const gasRef = {
+        R410A: { min: 100, max: 120, lowCrit: 80, highCrit: 140 },
+        R22:   { min: 60,  max: 65,  lowCrit: 45, highCrit: 80 },
+        R32:   { min: 115, max: 135, lowCrit: 90, highCrit: 155 }
+      }[gas];
+
+      const findings = [];
+
+      const addFinding = (score, severity, title, reason, verify, solution) => {
+        findings.push({ score, severity, title, reason, verify, solution });
+      };
+
+      // 1. Tensión de red fuera de rango (220V ±10%)
+      if (!isNaN(volt) && (volt < 198 || volt > 242)) {
+        addFinding(95, 'Crítica',
+          `Tensión de red fuera de rango (${volt} V)`,
+          `La normativa exige 220 V ±10% (198 V a 242 V). Con ${volt} V el equipo puede no arrancar, protegerse por placa o elevar el amperaje dañando el compresor.`,
+          'Medir tensión en el tablero y en la bornera del equipo al momento del arranque (verificar caída de tensión).',
+          'Reclamar estabilización/fase a la empresa eléctrica o corregir sección de cableado y falsos contactos.'
+        );
+      }
+
+      // 2. Capacitor desvalorizado
+      if (!isNaN(capMed) && !isNaN(capNom) && capNom > 0) {
+        const diffPct = ((capNom - capMed) / capNom) * 100;
+        if (diffPct > 5) {
+          addFinding(92, diffPct > 20 ? 'Crítica' : 'Media',
+            `Capacitor desvalorizado (${capMed} µF vs ${capNom} µF nominal)`,
+            `Presenta una pérdida de capacidad del ${diffPct.toFixed(1)}%, superando la tolerancia estándar de ±5%.`,
+            'Descargar el capacitor por seguridad y confirmar con capacímetro que no haya terminales quemados o sulfatados.',
+            'Reemplazar el capacitor por uno nuevo del mismo valor nominal (µF) y tensión (400/450 VAC).'
+          );
+        }
+      }
+
+      // 3. Falta de refrigerante / Fuga
+      if (has('escarcha_fino') || (!isNaN(psi) && psi < gasRef.lowCrit)) {
+        let score = 65;
+        if (has('escarcha_fino')) score += 20;
+        if (!isNaN(psi) && psi < gasRef.lowCrit) score += 20;
+        if (has('enfria_poco') || has('no_enfria')) score += 10;
+        addFinding(Math.min(98, score), 'Crítica',
+          `Falta de refrigerante / Posible fuga (${gas})`,
+          `El escarchamiento en el caño fino (líquido) y/o una presión de baja inferior a ${gasRef.min} PSI en ${gas} indican caída de presión por pérdida de gas.`,
+          'Buscar restos de aceite en tuercas abocardadas/uniones. Presurizar con nitrógeno por el manómetro de alta (250-350 PSI) y verificar con agua jabonosa.',
+          'Reparar la fuga (rehacer pestaña/soldar), hacer vacío por baja (<500 micrones) y cargar refrigerante según peso/presión.'
+        );
+      }
+
+      // 4. Obstrucción de flujo de aire interior / evaporador sucio
+      if (has('escarcha_grueso') || has('escarcha_evap')) {
+        addFinding(82, 'Media',
+          'Falta de intercambio térmico en evaporador (suciedad o turbina lenta)',
+          'Cuando se escarcha el caño grueso (succión) o todo el evaporador, el refrigerante no logra evaporarse por completo debido a bajo flujo de aire interior.',
+          'Revisar filtros tapados, serpentina con suciedad grasa/polvo, turbina obstruida o capacitor del forzador interior desvalorizado.',
+          'Realizar limpieza profunda de unidad interior y verificar el giro correcto del motor de la turbina.'
+        );
+      }
+
+      // 5. Compresor no arranca / Capacitor / Térmico
+      if (has('comp_no_arranca')) {
+        addFinding(tipo === 'onoff' ? 86 : 74, 'Crítica',
+          tipo === 'onoff'
+            ? 'Falla de arranque del compresor (capacitor, térmico o bobinado)'
+            : 'Falla de módulo IPM / compresor o sensor en Inverter',
+          tipo === 'onoff'
+            ? 'En equipos On/Off, el motivo más frecuente es un capacitor de marcha abierto/desvalorizado, protector térmico cortado o bornera quemada.'
+            : 'En Inverter, la placa exterior controla el compresor trifásico; si hay error de comunicación o fallo IPM, el compresor no inicia.',
+          tipo === 'onoff'
+            ? 'Medir continuidad entre bornes C-R-S en Ohmios, probar capacitor con capacímetro y verificar si llega 220V a la unidad exterior.'
+            : 'Verificar códigos de error (LEDs en placa exterior), comunicación entre unidad interior/exterior y resistencia balanceada entre las 3 fases (U-V-W) del compresor.',
+          tipo === 'onoff'
+            ? 'Reemplazar capacitor/térmico/cables según corresponda. Si el bobinado está abierto o a masa, reemplazar compresor.'
+            : 'Corregir cableado de señal/comunicación o derivar placa inverter / compresor según resultado de la prueba.'
+        );
+      }
+
+      // 6. Salta térmica / disyuntor
+      if (has('salta_termica')) {
+        addFinding(94, 'Crítica',
+          'Cortocircuito o derivación a tierra (compresor o cableado)',
+          'El disparo inmediato del disyuntor indica fuga a masa (tierra). El disparo de la térmica indica cortocircuito o consumo excesivo.',
+          'Desconectar alimentación. Medir aislamiento entre cada borne del compresor (C-R-S) y la carcasa metálica limpia con multímetro/megóhmetro.',
+          'Aislar la pieza en corto (compresor, forzador, cableado quemado o bornera sulfatada) y reemplazar antes de volver a energizar.'
+        );
+      }
+
+      // 7. Presión alta / exceso de gas / condensadora sucia
+      if (!isNaN(psi) && psi > gasRef.highCrit) {
+        addFinding(88, 'Media',
+          `Presión de succión elevada (${psi} PSI para ${gas})`,
+          `Una lectura superior a ${gasRef.max} PSI sugiere sobrecarga de refrigerante, condensadora sucia, forzador exterior lento o temperatura ambiente extrema.`,
+          'Revisar limpieza de la serpentina exterior, velocidad del forzador exterior y consumo en Amperes respecto a la placa característica.',
+          'Limpiar la unidad exterior, verificar capacitor del forzador y, si hay exceso real de gas, recuperar refrigerante hasta el rango normal.'
+        );
+      }
+
+      // 8. Forzador exterior no gira
+      if (has('forz_no_gira')) {
+        addFinding(85, 'Media',
+          'Falla en motor forzador exterior o su capacitor',
+          'Si el forzador exterior no gira, el equipo no disipa calor: la presión de alta se dispara y el compresor corta por protector térmico.',
+          'Probar giro libre del aspa con la mano (equipo desenchufado), medir capacitor del forzador (1,5 a 6 µF) y verificar llegada de 220V.',
+          'Reemplazar el capacitor del ventilador o el motor forzador si sus bobinas están abiertas o los rulemanes trabados.'
+        );
+      }
+
+      // 9. Gotea agua adentro
+      if (has('gotea_adentro')) {
+        addFinding(78, 'Leve',
+          'Desagüe obstruido o nivelación incorrecta de unidad interior',
+          'El agua de condensación rebalsa la bandeja porque no puede drenar hacia afuera o porque el equipo está inclinado hacia el frente.',
+          'Verificar pendiente de la manguera de desagüe (sin sifones ni estrangulamientos) y controlar nivelación con nivel de burbuja.',
+          'Destapar el drenaje con agua/nitrógeno a baja presión, limpiar la bandeja de condensado y corregir el nivel.'
+        );
+      }
+
+      // 10. Ruido o vibración
+      if (has('ruido_vibra')) {
+        addFinding(70, 'Leve',
+          'Vibración mecánica o falta de largo mínimo de cañería',
+          'Puede deberse a soportes/ménsulas flojas, falta de tacos antivibratorios o instalación muy corta (en R410A menos de 3 m transmite vibración y ruido).',
+          'Inspeccionar tornillería, estado de los tacos de goma, roce de caños contra la pared y si la instalación cumple los 3 metros mínimos.',
+          'Ajustar anclajes, colocar tacos de goma y respetar la normativa de largo mínimo de cañería.'
+        );
+      }
+
+      // 11. No pasa a modo calor
+      if (has('no_calor')) {
+        addFinding(80, 'Media',
+          'Falla en válvula inversora de 4 vías o su bobina solenoide',
+          'En modo calor, la placa envía energía a la bobina de la válvula inversora para invertir el ciclo frigorífico.',
+          'Medir tensión en la bobina de la válvula inversora en modo calor y comprobar su resistencia en Ohmios.',
+          'Reemplazar la bobina si está quemada, o revisar placa/sensor de caño exterior si no envía señal.'
+        );
+      }
+
+      // 12. Se apaga a los pocos minutos
+      if (has('se_apaga')) {
+        addFinding(83, 'Media',
+          'Corte por protección térmica, exceso de consumo o sensor de pozo',
+          'El equipo arranca pero se detiene al poco tiempo por recalentamiento del compresor o lectura errónea de sensores NTC.',
+          'Controlar consumo en Amperes vs placa, limpieza del condensador y valor en kΩ de los sensores de ambiente y caño.',
+          'Corregir la causa de sobrecarga (limpieza/capacitor) o reemplazar el sensor NTC fuera de rango.'
+        );
+      }
+
+      // 13. Delta T fuera de rango
+      if (!isNaN(deltaT)) {
+        if (deltaT < 8) {
+          addFinding(76, 'Media',
+            `Delta T bajo (${deltaT} °C — ideal 10 a 14 °C)`,
+            'El evaporador no está enfriando el aire de forma eficiente.',
+            'Cruzar este dato con presión de baja, consumo en Amperes y limpieza de filtros.',
+            'Verificar carga de refrigerante, compresión del compresor o estado de la válvula inversora.'
+          );
+        } else if (deltaT > 16) {
+          addFinding(68, 'Leve',
+            `Delta T muy alto (${deltaT} °C — ideal 10 a 14 °C)`,
+            'Sugiere bajo caudal de aire pasando por la unidad interior (filtros/turbina sucia o baja velocidad del forzador).',
+            'Controlar filtros, turbina y temperatura de retorno.',
+            'Limpiar la unidad interior para recuperar el flujo de aire nominal.'
+          );
+        }
+      }
+
+      // Ordenar por probabilidad descendente
+      findings.sort((a, b) => b.score - a.score);
+
+      const container = document.getElementById('diagnostico-resultados');
+      container.classList.remove('hidden');
+
+      if (findings.length === 0) {
+        container.innerHTML = `
+          <div class="tech-card p-4 border-l-4 border-l-emerald-500">
+            <h3 class="text-sm font-bold text-emerald-400">Sin fallas evidentes con los datos ingresados</h3>
+            <p class="text-xs text-slate-300 mt-1">
+              Si ingresaste mediciones, se encuentran dentro de parámetros normales para <strong>${gas}</strong>. Probá marcar al menos un síntoma observable para obtener un diagnóstico guiado.
+            </p>
+          </div>
+        `;
+      } else {
+        const badgeClass = sev => {
+          if (sev === 'Crítica') return 'bg-red-500/20 text-red-400 border-red-500/30';
+          if (sev === 'Media') return 'bg-amber-500/20 text-amber-400 border-amber-500/30';
+          return 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30';
+        };
+        const borderClass = sev => {
+          if (sev === 'Crítica') return 'border-l-red-500';
+          if (sev === 'Media') return 'border-l-amber-500';
+          return 'border-l-emerald-500';
+        };
+
+        container.innerHTML = `
+          <div class="flex items-center justify-between px-1">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-400">Diagnóstico (${findings.length} hallazgo${findings.length === 1 ? '' : 's'})</h3>
+            <span class="text-[11px] text-slate-400">${tipo === 'inverter' ? 'Inverter' : 'On/Off'} · ${gas}</span>
+          </div>
+          ${findings.map(f => `
+            <div class="tech-card p-4 border-l-4 ${borderClass(f.severity)} space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <h4 class="text-sm font-bold text-white leading-snug">${f.title}</h4>
+                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border whitespace-nowrap ${badgeClass(f.severity)}">
+                  ${f.severity}
+                </span>
+              </div>
+              <p class="text-xs text-slate-300 leading-relaxed">${f.reason}</p>
+              <div class="bg-[#0f172a] rounded-xl p-3 space-y-2 text-xs">
+                <div>
+                  <span class="font-bold text-cyan-400">Qué verificar: </span>
+                  <span class="text-slate-300">${f.verify}</span>
+                </div>
+                <div>
+                  <span class="font-bold text-emerald-400">Solución sugerida: </span>
+                  <span class="text-slate-300">${f.solution}</span>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        `;
+      }
+
+      container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    // =========================================================================
+    // PESTAÑA 2: IDENTIFICADOR C-R-S
+    // =========================================================================
+    function cargarEjemploCRS(ab, bc, ac) {
+      document.getElementById('ohms-ab').value = ab;
+      document.getElementById('ohms-bc').value = bc;
+      document.getElementById('ohms-ac').value = ac;
+      calcularCRS();
+    }
+
+    function limpiarCRS() {
+      document.getElementById('ohms-ab').value = '';
+      document.getElementById('ohms-bc').value = '';
+      document.getElementById('ohms-ac').value = '';
+      ['ab','bc','ac'].forEach(k => {
+        document.getElementById('svg-val-' + k).textContent = '-- Ω';
+        document.getElementById('line-' + k).setAttribute('stroke', '#334155');
+      });
+      ['a','b','c'].forEach(n => {
+        document.getElementById('node-' + n).setAttribute('stroke', '#64748b');
+        document.getElementById('role-' + n).textContent = n === 'a' ? 'Borne A' : n.toUpperCase();
+        document.getElementById('role-' + n).setAttribute('fill', '#94a3b8');
+      });
+      document.getElementById('crs-resultado').innerHTML = `
+        <div class="p-3 rounded-xl bg-slate-800/60 border border-slate-700/70 text-xs text-slate-300">
+          Ingresá los tres valores en ohmios para identificar automáticamente <strong>C (Común)</strong>, <strong>R (Run/Marcha)</strong> y <strong>S (Start/Arranque)</strong>.
+        </div>
+      `;
+    }
+
+    function calcularCRS() {
+      const ab = parseFloat(document.getElementById('ohms-ab').value);
+      const bc = parseFloat(document.getElementById('ohms-bc').value);
+      const ac = parseFloat(document.getElementById('ohms-ac').value);
+
+      document.getElementById('svg-val-ab').textContent = isNaN(ab) ? '-- Ω' : `${ab} Ω`;
+      document.getElementById('svg-val-bc').textContent = isNaN(bc) ? '-- Ω' : `${bc} Ω`;
+      document.getElementById('svg-val-ac').textContent = isNaN(ac) ? '-- Ω' : `${ac} Ω`;
+
+      if (isNaN(ab) || isNaN(bc) || isNaN(ac)) return;
+
+      const resEl = document.getElementById('crs-resultado');
+
+      // Verificar valores nulos o cero
+      if (ab <= 0 || bc <= 0 || ac <= 0) {
+        resEl.innerHTML = `
+          <div class="p-3.5 rounded-xl bg-red-500/15 border border-red-500/40 text-xs text-red-300">
+            <strong>Alerta:</strong> Se detectó lectura en 0 Ω o negativa. Puede haber una <strong>bobina en cortocircuito</strong> o mal contacto con las puntas del multímetro.
+          </div>
+        `;
+        return;
+      }
+
+      const pairs = [
+        { key: 'ab', nodes: ['A','B'], opp: 'C', val: ab },
+        { key: 'bc', nodes: ['B','C'], opp: 'A', val: bc },
+        { key: 'ac', nodes: ['A','C'], opp: 'B', val: ac }
+      ].sort((x, y) => y.val - x.val);
+
+      const maxPair = pairs[0];
+      const midPair = pairs[1];
+      const minPair = pairs[2];
+
+      const commonNode = maxPair.opp;
+      // El par menor une C con R
+      const runNode = minPair.nodes.find(n => n !== commonNode);
+      // El par medio une C con S
+      const startNode = midPair.nodes.find(n => n !== commonNode);
+
+      const suma = minPair.val + midPair.val;
+      const diff = Math.abs(suma - maxPair.val);
+      const tol = Math.max(1.5, maxPair.val * 0.12);
+
+      // Pintar triángulo SVG
+      const colors = {
+        C: { stroke: '#06b6d4', label: 'C (Común)' },
+        R: { stroke: '#10b981', label: 'R (Marcha)' },
+        S: { stroke: '#f59e0b', label: 'S (Arranque)' }
+      };
+
+      const roleMap = {};
+      roleMap[commonNode] = 'C';
+      roleMap[runNode] = 'R';
+      roleMap[startNode] = 'S';
+
+      ['A','B','C'].forEach(n => {
+        const lower = n.toLowerCase();
+        const role = roleMap[n];
+        document.getElementById('node-' + lower).setAttribute('stroke', colors[role].stroke);
+        const roleText = document.getElementById('role-' + lower);
+        roleText.textContent = role === 'C' ? 'C · Común' : (role === 'R' ? 'R · Run' : 'S · Start');
+        roleText.setAttribute('fill', colors[role].stroke);
+      });
+
+      document.getElementById('line-' + maxPair.key).setAttribute('stroke', '#f59e0b');
+      document.getElementById('line-' + minPair.key).setAttribute('stroke', '#10b981');
+      document.getElementById('line-' + midPair.key).setAttribute('stroke', '#06b6d4');
+
+      const validSum = diff <= tol;
+      resEl.innerHTML = `
+        <div class="grid grid-cols-3 gap-2">
+          <div class="p-3 rounded-xl bg-cyan-500/15 border border-cyan-500/40 text-center">
+            <p class="text-[10px] font-bold uppercase text-cyan-400">Común (C)</p>
+            <p class="text-xl font-extrabold text-white mt-0.5">Borne ${commonNode}</p>
+          </div>
+          <div class="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-center">
+            <p class="text-[10px] font-bold uppercase text-emerald-400">Run (R)</p>
+            <p class="text-xl font-extrabold text-white mt-0.5">Borne ${runNode}</p>
+          </div>
+          <div class="p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-center">
+            <p class="text-[10px] font-bold uppercase text-amber-400">Start (S)</p>
+            <p class="text-xl font-extrabold text-white mt-0.5">Borne ${startNode}</p>
+          </div>
+        </div>
+        <div class="p-3 rounded-xl border text-xs ${validSum ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-amber-500/15 border-amber-500/40 text-amber-200'}">
+          ${validSum
+            ? `<strong>Lectura coherente:</strong> ${minPair.val} Ω + ${midPair.val} Ω = ${suma.toFixed(1)} Ω (coincide con el lado mayor ${maxPair.val} Ω).`
+            : `<strong>Atención:</strong> ${minPair.val} Ω + ${midPair.val} Ω = ${suma.toFixed(1)} Ω, pero el lado mayor marca ${maxPair.val} Ω. Revisá la medición o sospechá de bobina alterada.`
+          }
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // PESTAÑA 3: CALCULADORAS Y TABLAS
+    // =========================================================================
+    function setConv(val, unit) {
+      document.getElementById('conv-val').value = val;
+      document.getElementById('conv-unit').value = unit;
+      calcularConversion();
+    }
+
+    function calcularConversion() {
+      const val = parseFloat(document.getElementById('conv-val').value);
+      const unit = document.getElementById('conv-unit').value;
+      if (isNaN(val) || val <= 0) return;
+
+      let fg = 0;
+      if (unit === 'fg') fg = val;
+      else if (unit === 'btu') fg = val / 4;
+      else if (unit === 'w') fg = val / 1.163;
+      else if (unit === 'hp') fg = val * 3000;
+
+      const btu = fg * 4;
+      const w = fg * 1.163;
+      const hp = fg / 3000;
+
+      document.getElementById('res-fg').textContent = Math.round(fg).toLocaleString('es-AR') + ' fg';
+      document.getElementById('res-btu').textContent = Math.round(btu).toLocaleString('es-AR') + ' BTU';
+      document.getElementById('res-w').textContent = Math.round(w).toLocaleString('es-AR') + ' W';
+      document.getElementById('res-hp').textContent = hp.toFixed(2).replace('.', ',') + ' HP';
+
+      // Sugerencia de capacitor de marcha según rangos estándar
+      let cap = '35 µF';
+      let desc = 'Equipo estándar ~3000 fg / 3600 W';
+      if (fg <= 2500) {
+        cap = '25 – 30 µF';
+        desc = 'Equipo chico ~2250 fg / 9000 BTU';
+      } else if (fg <= 3250) {
+        cap = '35 µF';
+        desc = 'Equipo ~3000 fg / 3600 W / 12000 BTU';
+      } else if (fg <= 3800) {
+        cap = '35 – 40 µF';
+        desc = 'Equipo ~3500 fg / 14000 BTU';
+      } else if (fg <= 5000) {
+        cap = '45 µF';
+        desc = 'Equipo ~4500 fg / 18000 BTU';
+      } else if (fg <= 6600) {
+        cap = '60 µF';
+        desc = 'Equipo ~6000 fg / 7300 W / 24000 BTU';
+      } else {
+        cap = '65 – 70 µF';
+        desc = 'Equipo grande >6500 fg (verificar placa)';
+      }
+
+      document.getElementById('res-cap').textContent = cap;
+      document.getElementById('res-cap-desc').textContent = desc;
+    }
+
+    // =========================================================================
+    // PESTAÑA 4: CHECKLIST DE INSTALACIÓN
+    // =========================================================================
+    const CHECKLIST = [
+      { id: 'c1', title: 'Largo mínimo de cañería (3 m en R410A)', desc: 'Evita vibraciones, exceso de ruido y pérdida de garantía de fábrica.' },
+      { id: 'c2', title: 'Altura unidad interior (hasta 2,6 m)', desc: 'Asegura correcta distribución del aire y fácil acceso para limpieza.' },
+      { id: 'c3', title: 'Distancia libre al techo (mín. 15 cm)', desc: 'Permite una toma de aire sin obstrucciones en la parte superior.' },
+      { id: 'c4', title: 'Trampa de aceite cada 5 m (si hay desnivel)', desc: 'Obligatorio en tramos verticales largos para asegurar el retorno de aceite.' },
+      { id: 'c5', title: 'Presurización con nitrógeno por ALTA', desc: 'Conectar manómetro rojo al equipo y nitrógeno al puerto central (250-350 PSI).' },
+      { id: 'c6', title: 'Control de fugas en tuercas y uniones', desc: 'Verificar caída de aguja y revisar con agua jabonosa.' },
+      { id: 'c7', title: 'Vacío por BAJA (<500 micrones)', desc: 'Manómetro azul a V. Baja y bomba de vacío al puerto central (mín. 15-30 min).' },
+      { id: 'c8', title: 'Verificar tensión de red (220 V ±10%)', desc: 'Confirmar entre 198 V y 242 V y correcta puesta a tierra.' },
+      { id: 'c9', title: 'Control final: Consumo (A) y Delta T', desc: 'Delta T ideal en evaporador entre 10 °C y 14 °C y amperaje acorde a placa.' }
+    ];
+
+    function renderChecklist() {
+      const container = document.getElementById('checklist-items');
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem('hvac_checklist') || '{}'); } catch (e) {}
+
+      container.innerHTML = CHECKLIST.map(item => `
+        <label class="tech-card p-3.5 flex items-start gap-3 cursor-pointer active:scale-[0.99] transition">
+          <input type="checkbox" class="custom-check mt-0.5" data-id="${item.id}" ${saved[item.id] ? 'checked' : ''} onchange="updateChecklist()" />
+          <div class="flex-1">
+            <p class="text-sm font-semibold text-white leading-snug">${item.title}</p>
+            <p class="text-xs text-slate-400 mt-0.5">${item.desc}</p>
+          </div>
+        </label>
+      `).join('');
+      updateChecklist();
+    }
+
+    function updateChecklist() {
+      const checks = Array.from(document.querySelectorAll('#checklist-items input[type="checkbox"]'));
+      const done = checks.filter(c => c.checked).length;
+      const total = checks.length;
+      const pct = Math.round((done / total) * 100);
+
+      document.getElementById('check-progress-text').textContent = `${pct}% (${done}/${total})`;
+      document.getElementById('check-progress-bar').style.width = `${pct}%`;
+
+      const state = {};
+      checks.forEach(c => state[c.dataset.id] = c.checked);
+      try { localStorage.setItem('hvac_checklist', JSON.stringify(state)); } catch (e) {}
+    }
+
+    function resetChecklist() {
+      document.querySelectorAll('#checklist-items input[type="checkbox"]').forEach(c => c.checked = false);
+      updateChecklist();
+    }
+
+    // Inicialización al cargar
+    window.addEventListener('DOMContentLoaded', () => {
+      renderSymptoms();
+      calcularConversion();
+      renderChecklist();
+    });
+  </script>
+</body>
+</html>
